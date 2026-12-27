@@ -4,11 +4,9 @@
   "description": "block chaining demo project",
   "main": "main.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "node tests/blockchain.test.js",
+    "start": "node main.js"
   },
   "author": "Shane O'Mahoney",
-  "license": "ISC",
-  "dependencies": {
-    "crypto": "^1.0.1"
-  }
+  "license": "ISC"
 }
