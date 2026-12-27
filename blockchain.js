@@ -1,38 +1,46 @@
 'use strict';
 
-const crypto = require('crypto'),
-  SHA256 = (message) => crypto.createHash('sha256').update(message).digest('hex');
+const crypto = require('crypto');
+
+const SHA256 = (message) => crypto.createHash('sha256').update(message).digest('hex');
+const hasValidDifficulty = (difficulty) =>
+  Number.isInteger(difficulty) && difficulty >= 0 && difficulty <= 64;
 
 class Block {
   constructor(timestamp = '', data = []) {
     this.timestamp = timestamp;
-    //this information should contain information like transactions
+    // This information should contain data such as transactions.
     this.data = data;
-    this.hash = this.getHash();
-    this.prevHash = ''; // previous block's hash
+    this.prevHash = '';
     this.nonce = 0;
+    this.hash = this.getHash();
   }
 
-  // Our hash function.
   getHash() {
-    return SHA256(this.prevHash + this.timestamp + JSON.stringify(this.data));
+    // Serialize the fields as an array to avoid ambiguous string concatenation.
+    return SHA256(JSON.stringify([this.prevHash, this.timestamp, this.data, this.nonce]));
   }
 
   mine(difficulty) {
-    // Basically, it loops until the substring of the hash with length of 0, <difficulty>
-    // until it is equal to the string 0...000 with length of <difficulty>
-    while (this.hash.substring(0, difficulty) !== Array(difficulty + 1).join('0')) {
-      // We increases our nonce so that we can get a whole different hash.
+    if (!hasValidDifficulty(difficulty)) {
+      throw new RangeError('Difficulty must be an integer between 0 and 64.');
+    }
+
+    const target = Array(difficulty + 1).join('0');
+    this.hash = this.getHash();
+
+    while (this.hash.substring(0, difficulty) !== target) {
       this.nonce++;
-      // Update our new hash with the new nonce value.
       this.hash = this.getHash();
     }
+
+    return this.hash;
   }
 }
 
 class Blockchain {
   constructor() {
-    // Create our genesis block
+    // The genesis block is the trusted starting point and is not mined.
     this.chain = [new Block(Date.now().toString())];
     this.difficulty = 1;
   }
@@ -42,24 +50,49 @@ class Blockchain {
   }
 
   addBlock(block) {
-    // Since we are adding a new block, prevHash will be the hash of the old latest block
+    if (!(block instanceof Block)) {
+      throw new TypeError('Only Block instances can be added to the chain.');
+    }
+
     block.prevHash = this.getLastBlock().hash;
-    // Since now prevHash has a value, we must reset the block's hash
     block.mine(this.difficulty);
-    block.hash = block.getHash();
     this.chain.push(block);
+    return block;
   }
 
   isValid() {
-    // Iterate over the chain
+    if (
+      !Array.isArray(this.chain) ||
+      this.chain.length === 0 ||
+      !hasValidDifficulty(this.difficulty)
+    ) {
+      return false;
+    }
+
+    const genesisBlock = this.chain[0];
+    if (
+      !genesisBlock ||
+      genesisBlock.prevHash !== '' ||
+      !Number.isSafeInteger(genesisBlock.nonce) ||
+      genesisBlock.nonce < 0 ||
+      genesisBlock.hash !== genesisBlock.getHash()
+    ) {
+      return false;
+    }
+
+    const target = Array(this.difficulty + 1).join('0');
+
     for (let i = 1; i < this.chain.length; i++) {
       const currentBlock = this.chain[i];
-      const prevBlock = this.chain[i - 1];
+      const previousBlock = this.chain[i - 1];
 
-      // Check validation
       if (
+        !currentBlock ||
+        !Number.isSafeInteger(currentBlock.nonce) ||
+        currentBlock.nonce < 0 ||
+        currentBlock.prevHash !== previousBlock.hash ||
         currentBlock.hash !== currentBlock.getHash() ||
-        prevBlock.hash !== currentBlock.prevHash
+        currentBlock.hash.substring(0, this.difficulty) !== target
       ) {
         return false;
       }
