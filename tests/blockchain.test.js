@@ -56,9 +56,14 @@ test('a correctly re-hashed block without proof-of-work is rejected', () => {
   block.prevHash = chain.getLastBlock().hash;
   block.hash = block.getHash();
 
-  // This deterministic fixture does not satisfy the two-zero target.
-  assert.notStrictEqual(block.hash.substring(0, 2), '00');
+  // Ensure the fixture is linked correctly but deliberately does not meet difficulty.
+  while (block.hash.substring(0, 2) === '00') {
+    block.nonce++;
+    block.hash = block.getHash();
+  }
+
   chain.chain.push(block);
+  assert.strictEqual(block.hash, block.getHash());
   assert.strictEqual(chain.isValid(), false);
 });
 
